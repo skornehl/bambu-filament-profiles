@@ -1,5 +1,7 @@
 # bambu-filament-profiles
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-yellow?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/skornehl)
+
 Filament profiles for Bambu Studio, **sorted by brand** instead of everything ending up under "Generic".
 The tool fetches open filament databases in their newest state **on your computer**, builds the profiles from
 them and installs them into your local Bambu Studio installation (Linux, Flatpak, Windows, macOS).
@@ -254,3 +256,7 @@ Copyright (C) 2026 Sebastian Kornehl
 Licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later), see
 [LICENSE](LICENSE). The test data in `tests/fixtures/` are excerpts from the sources above and keep their own
 licenses (AGPL-3.0, MIT, CC0-1.0), see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Support
+
+If this saves you time, you can [buy me a coffee](https://buymeacoffee.com/skornehl).
