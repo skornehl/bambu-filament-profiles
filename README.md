@@ -1,5 +1,6 @@
 # bambu-filament-profiles
 
+![AI assisted](https://img.shields.io/badge/AI-assisted-8B5CF6)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-yellow?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/skornehl)
 
 Filament profiles for Bambu Studio, **sorted by brand** instead of everything ending up under "Generic".
