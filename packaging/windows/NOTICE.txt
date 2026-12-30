@@ -1,0 +1,29 @@
+BambuFilamentProfiles.exe {version}
+Copyright (C) 2026 Sebastian Kornehl
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3 or (at your
+option) any later version (AGPL-3.0-or-later). It comes WITHOUT ANY WARRANTY.
+
+Source code of this build, including the build script (packaging/windows):
+{source}
+
+The exe also contains:
+
+- the Python {python} runtime and parts of its standard library, with the
+  libraries they include (among them Expat, libffi, bzip2, zlib, libmpdec) and
+  the Microsoft Visual C++ runtime: Python Software Foundation License and the
+  licenses listed with it below
+- the PyInstaller {pyinstaller} bootloader and loader modules:
+  GPL-2.0-or-later with an exception that allows distributing them inside
+  programs under any license; its run-time hooks: Apache-2.0
+
+It contains no filament profiles and no copy of the filament databases. The
+program fetches those on your computer.
+
+The full texts follow:
+
+  1. GNU Affero General Public License v3.0
+  2. License of Python for Windows
+  3. Licenses of the software incorporated in Python
+  4. PyInstaller license

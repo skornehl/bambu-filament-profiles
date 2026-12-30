@@ -30,6 +30,13 @@ from the sources, one folder per source. Each file lies at the same path as in t
 
 This is a cautious assessment, not legal advice.
 
+## Windows exe
+
+`BambuFilamentProfiles.exe` contains this tool, the Python runtime with parts of its standard library, and the
+PyInstaller bootloader (GPL-2.0-or-later with an exception for programs built with it). All license texts and the
+link to the exact source code are in `LICENSES.txt` next to the exe in each release, and in the exe itself
+(`BambuFilamentProfiles.exe --licenses`). It contains no data from the sources above.
+
 ## MIT license notice
 
 Applies to the excerpts from the Open Filament Database (Copyright © 2025 OpenFilamentCollective) and from
