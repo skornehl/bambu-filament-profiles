@@ -47,7 +47,9 @@ def check_app(env: dict) -> None:
         while not url and (line := proc.stdout.readline().decode(errors="replace")):
             output += line
             url = re.search(r"running at (http://127\.0\.0\.1:\d+/)", line)
-        check(url is not None, f"app starts without arguments\n{output}")
+        if not url:
+            print(output)
+        check(url is not None, "app starts without arguments")
         check("AGPL-3.0-or-later" in output and "source: https://" in output, "console shows license and source")
         with urllib.request.urlopen(url[1], timeout=30) as response:
             html = response.read().decode()
