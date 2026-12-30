@@ -205,9 +205,20 @@ async function updateCatalog() {
     dialog("Profiles updated", el("p", {}, `${num(r.catalog_size, "profile", "profiles")}, up to date.`), [closeBtn()]);
   } catch (err) { fail(err); }
 }
-async function loadState() { S.info = await api("/api/state"); renderState(); }
+async function loadLists() { await loadProfiles(); if (!$("paneMine").classList.contains("hidden")) await loadMine(); }
+async function applyState(info) {
+  const changed = S.info && (info.user !== S.info.user || info.installation !== S.info.installation);
+  S.info = info; renderState();
+  if (!changed) return;
+  $("dlg").close(); S.mSel.clear(); updateActions();  // both belong to the old folder
+  await loadLists();
+}
+async function loadState() { await applyState(await api("/api/state")); }
 async function refreshRunning() {
-  try { const i = await api("/api/state"); if (i.running !== S.info.running) { S.info = i; renderState(); } } catch (e) { /* app stopped */ }
+  try {
+    const i = await api("/api/state"), old = S.info;
+    if (i.running !== old.running || i.user !== old.user || i.active_user !== old.active_user) await applyState(i);
+  } catch (e) { /* app stopped */ }
 }
 
 // ------------------------------------------------------------------ find
@@ -415,9 +426,9 @@ $("listBtn").onclick = downloadList;
 $("delBtn").onclick = startDelete;
 $("brandBtn").onclick = startBrandMerge;
 $("updBtn").onclick = updateCatalog;
-$("reloadBtn").onclick = async () => { await loadState(); await loadProfiles(); if (!$("paneMine").classList.contains("hidden")) await loadMine(); };
-$("instSel").onchange = async (e) => { try { S.info = await api("/api/select", { installation: Number(e.target.value) }); S.mSel.clear(); renderState(); await loadProfiles(); } catch (err) { fail(err); } };
-$("userSel").onchange = async (e) => { try { S.info = await api("/api/select", { user: e.target.value }); S.mSel.clear(); renderState(); await loadProfiles(); } catch (err) { fail(err); } };
+$("reloadBtn").onclick = async () => { await loadState(); await loadLists(); };
+$("instSel").onchange = async (e) => { try { await applyState(await api("/api/select", { installation: Number(e.target.value) })); } catch (err) { fail(err); } };
+$("userSel").onchange = async (e) => { try { await applyState(await api("/api/select", { user: e.target.value })); } catch (err) { fail(err); } };
 $("quitBtn").onclick = async () => {
   try { await api("/api/shutdown", {}); } catch (e) { /* already stopped */ }
   document.body.replaceChildren(el("main", {}, el("div", { class: "empty" }, "Companion app stopped. You can close this window.")));

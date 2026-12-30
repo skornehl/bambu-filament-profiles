@@ -16,9 +16,9 @@ from pathlib import Path
 
 from .catalog import list_profiles, read_build_info
 from .install import (
+    DEFAULT_USER,
     InstallError,
     Installation,
-    active_user,
     apply_brand_merge,
     backup,
     brand_groups,
@@ -31,7 +31,8 @@ from .install import (
     plan_install,
     printers_label,
     scan_user_presets,
-    user_ids,
+    studio_user,
+    user_choices,
     write_profile,
 )
 from .sources.bambu import BambuProfiles
@@ -166,7 +167,8 @@ class AppSession:
         else:
             self.installations = list(installations) if installations is not None else find_installations()
         self.installation: Installation | None = None
-        self.user = "default"
+        self.user = DEFAULT_USER
+        self._picked = False  # user folder chosen by hand
         self.system: BambuProfiles | None = None
         if self.installations:
             self.select(0)
@@ -187,22 +189,31 @@ class AppSession:
             if not 0 <= installation < len(self.installations):
                 raise InstallError("unknown installation")
             self.installation = self.installations[installation]
-            ids = user_ids(self.installation.data_dir)
-            active = active_user(self.installation.data_dir)
-            self.user = active if active in ids else (ids[0] if ids else "default")
+            self._picked = False
+            self._follow_studio()
             try:
                 self.system = BambuProfiles.from_installation(self.installation.data_dir)
             except FileNotFoundError:
                 self.system = None
         if user is not None:
-            if user not in user_ids(self._require().data_dir):
+            if user not in user_choices(self._require().data_dir):
                 raise InstallError(f"user folder \"{user}\" does not exist")
-            self.user = user
+            self.user, self._picked = user, True
 
     def _require(self) -> Installation:
         if self.installation is None:
             raise InstallError("no Bambu Studio installation found")
         return self.installation
+
+    def _follow_studio(self) -> None:
+        """Use the folder Bambu Studio uses now, unless another one was chosen by hand and still exists.
+
+        Runs only on selection and in ``state()``: the page always knows the folder it acts on,
+        and the folder never changes within one action.
+        """
+        data_dir = self._require().data_dir
+        if not self._picked or self.user not in user_choices(data_dir):
+            self.user, self._picked = studio_user(data_dir), False
 
     @property
     def filament_dir(self) -> Path:
@@ -221,12 +232,14 @@ class AppSession:
 
     def state(self) -> dict:
         inst = self.installation
+        if inst:
+            self._follow_studio()
         return {
             "installations": [str(i) for i in self.installations],
             "installation": self.installations.index(inst) if inst else None,
             "data_dir": str(inst.data_dir) if inst else None,
-            "users": user_ids(inst.data_dir) if inst else [],
-            "active_user": active_user(inst.data_dir) if inst else None,
+            "users": user_choices(inst.data_dir) if inst else [],
+            "active_user": studio_user(inst.data_dir) if inst else None,
             "user": self.user if inst else None,
             "running": self.running(),
             "system_version": self.system.bundle_version if self.system else None,

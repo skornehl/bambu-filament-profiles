@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from bambu_filament_profiles import MARKER
+from bambu_filament_profiles.appmodel import AppSession
 from bambu_filament_profiles.install import (
     Action,
     InstallError,
@@ -28,6 +29,8 @@ from bambu_filament_profiles.install import (
     plan_install,
     read_info,
     scan_user_presets,
+    studio_user,
+    user_choices,
     user_ids,
     write_profile,
 )
@@ -129,6 +132,85 @@ def test_choose_user_preselects_active_account_despite_checksum_line(tmp_path):
         (tmp_path / "user" / user).mkdir(parents=True)
     (tmp_path / "BambuStudio.conf").write_bytes((CONF + CHECKSUM).encode("utf-8"))
     assert choose_user(tmp_path, None, lambda q: "") == "1234567890"
+
+
+ACCOUNT, OTHER = "1234567890", "1000000000"
+
+
+def conf_with(value) -> str:
+    return json.dumps({"app": {"preset_folder": value}})
+
+
+@pytest.mark.parametrize(
+    ("conf", "folders", "expected"),
+    [
+        (conf_with(""), [ACCOUNT, "default"], "default"),
+        ('{"app": {}}', [ACCOUNT, "default"], "default"),
+        (conf_with(""), [ACCOUNT], "default"),  # Bambu Studio creates "default"
+        (conf_with(""), [], "default"),
+        (conf_with(ACCOUNT), [ACCOUNT, "default"], ACCOUNT),
+        (conf_with(ACCOUNT), ["default"], ACCOUNT),  # Bambu Studio creates the account folder
+        (conf_with(ACCOUNT), [OTHER, "default"], ACCOUNT),
+        (conf_with(ACCOUNT), [OTHER, ACCOUNT], ACCOUNT),
+        (conf_with(ACCOUNT), [], ACCOUNT),
+        (None, [ACCOUNT, "default"], "default"),
+        ("", [ACCOUNT, "default"], "default"),
+        ("{", [ACCOUNT, "default"], "default"),
+    ],
+    ids=[
+        "logged out",
+        "no preset_folder",
+        "logged out, only an account folder",
+        "logged out, no folder",
+        "logged in",
+        "logged in, folder missing",
+        "logged in, folder missing, other account",
+        "two accounts",
+        "logged in, no folder",
+        "no conf",
+        "empty conf",
+        "broken conf",
+    ],
+)
+def test_command_line_and_app_preselect_the_same_folder(tmp_path, conf, folders, expected):
+    """The folder Bambu Studio uses; "default" when BambuStudio.conf cannot be read."""
+    data = tmp_path / "BambuStudio"
+    (data / "user").mkdir(parents=True)
+    for folder in folders:
+        (data / "user" / folder).mkdir()
+    if conf is not None:
+        (data / "BambuStudio.conf").write_text(conf, encoding="utf-8")
+    session = AppSession(tmp_path / "profiles", tmp_path / "backups", data_dir=str(data), running=lambda: False)
+    assert choose_user(data, None, lambda q: "") == expected
+    assert session.user == expected
+    assert studio_user(data) == expected
+    state = session.state()
+    assert state["active_user"] == expected and state["users"] == user_choices(data)
+    assert state["users"][0] == expected and sorted(state["users"]) == sorted({*folders, expected})
+    assert choose_user(data, expected, None) == expected  # --user accepts it even if it does not exist yet
+    session.select(user=expected)
+
+
+@pytest.mark.parametrize("app", [["x"], "x", 5, None, True])
+def test_active_user_with_app_that_is_no_object(tmp_path, app):
+    (tmp_path / "BambuStudio.conf").write_text(json.dumps({"app": app}), encoding="utf-8")
+    assert active_user(tmp_path) is None and studio_user(tmp_path) == "default"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        # not a string
+        *(5, 0, 1.5, True, None, ["123"], {"a": "b"}),
+        # leads out of the user folder, or is no plain folder name
+        *("../x", "..", ".", "...", ".. ", "a/b", "a\\b", "..\\x", "/evil", "\\\\host\\share", "C:evil", "C:\\evil", "C:"),
+        *("NUL", "con", " ", "123 ", "123.", "a\x00b", "a\nb", "a\x7fb", "\ud800"),
+    ],
+)
+def test_unusable_preset_folder_counts_as_logged_out(tmp_path, value):
+    (tmp_path / "BambuStudio.conf").write_text(conf_with(value), encoding="utf-8")
+    assert active_user(tmp_path) is None and studio_user(tmp_path) == "default"
+    assert user_choices(tmp_path) == ["default"]
 
 
 def test_choose_installation(tmp_path):
