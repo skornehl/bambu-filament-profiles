@@ -10,7 +10,28 @@ The repo contains no ready-made profiles that could go stale.
 
 Target printer is the **Bambu Lab P1S with a 0.4 mm nozzle**.
 
-## Quick start
+## Windows: download the .exe
+
+No Python needed, only Git (`winget install Git.Git`).
+
+1. Download `BambuFilamentProfiles.exe` from the
+   [latest release](https://github.com/skornehl/bambu-filament-profiles/releases/latest) (v0.4.0 or newer).
+2. Double-click it. A console window opens, and the companion app appears in your browser. The first start takes
+   a moment, because the tool first fetches the sources (a bit over 100 MB) and builds the profiles. Closing the
+   console window stops the app.
+
+The exe is not signed, so Windows SmartScreen may say "Windows protected your PC": choose *More info → Run
+anyway*. To check the download first, compare its SHA-256 with the file `SHA256SUMS` of the same release:
+
+```powershell
+Get-FileHash .\BambuFilamentProfiles.exe
+```
+
+In a terminal the exe takes the same commands as `bfp.py`, for example
+`.\BambuFilamentProfiles.exe list --vendor SUNLU`. Your own values (see below) go into
+`%LOCALAPPDATA%\bambu-filament-profiles\manual`. `--licenses` shows the licenses of everything in the exe.
+
+## Quick start with Python
 
 Requirements: Python 3.11 or newer and Git (Windows: `winget install Git.Git`). The tool needs no other
 packages.
@@ -250,6 +271,9 @@ python -m venv .venv
 .venv/bin/pip install -e '.[dev]'
 .venv/bin/pytest --cov
 ```
+
+The Windows exe is built by the [Windows exe](.github/workflows/windows-exe.yml) workflow with
+`packaging/windows/build.py`. Pushing a tag `v<version>` creates a draft release that contains it.
 
 ## License
 
