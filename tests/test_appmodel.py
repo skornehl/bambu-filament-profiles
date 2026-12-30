@@ -55,6 +55,16 @@ def test_session_state_and_selection(session, fake_install):
         session.select(installation=5)
 
 
+def test_session_starts_with_active_account_not_first_folder(profiles_dir, tmp_path):
+    data = tmp_path / "BambuStudio"
+    for user in ("1000000000", "1234567890"):
+        (data / "user" / user).mkdir(parents=True)
+    conf = json.dumps({"app": {"preset_folder": "1234567890"}}) + "\n# MD5 checksum 0123456789ABCDEF0123456789ABCDEF\n"
+    (data / "BambuStudio.conf").write_text(conf, encoding="utf-8")
+    session = AppSession(profiles_dir, tmp_path / "bk", data_dir=str(data), running=lambda: False)
+    assert session.user == "1234567890"
+
+
 def test_session_without_installation(profiles_dir, tmp_path):
     session = AppSession(profiles_dir, tmp_path / "bk", installations=[])
     state = session.state()

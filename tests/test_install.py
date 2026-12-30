@@ -83,6 +83,54 @@ def test_active_user_and_user_ids(fake_install, tmp_path):
     assert user_ids(tmp_path / "missing") == []
 
 
+CONF = '{\n    "app": {\n        "note": "a # b",\n        "preset_folder": "1234567890"\n    }\n}\n'
+CHECKSUM = "# MD5 checksum 0123456789ABCDEF0123456789ABCDEF\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (CONF, "1234567890"),
+        (CONF + CHECKSUM, "1234567890"),
+        (CONF + CHECKSUM.rstrip("\n"), "1234567890"),
+        ((CONF + CHECKSUM).replace("\n", "\r\n"), "1234567890"),
+        (CONF + "\n" + CHECKSUM, "1234567890"),
+        (CONF + CHECKSUM + "\n", "1234567890"),
+        ('{"app": {"preset_folder": "#1"}}\n' + CHECKSUM, "#1"),
+        ('{"app": {"preset_folder": ""}}\n' + CHECKSUM, None),
+        ('{"app": {"preset_folder": "1234567890"\n' + CHECKSUM, None),
+        (CONF + "garbage\n" + CHECKSUM, None),
+        (CHECKSUM, None),
+        ("", None),
+    ],
+    ids=[
+        "no checksum",
+        "checksum",
+        "checksum without newline",
+        "CRLF",
+        "blank line before checksum",
+        "blank line after checksum",
+        "# in value",
+        "logged out",
+        "broken JSON",
+        "garbage after JSON",
+        "only checksum",
+        "empty file",
+    ],
+)
+def test_active_user_with_checksum_line(tmp_path, text, expected):
+    """On Windows, Bambu Studio ends BambuStudio.conf with a "# MD5 checksum" line."""
+    (tmp_path / "BambuStudio.conf").write_bytes(text.encode("utf-8"))
+    assert active_user(tmp_path) == expected
+
+
+def test_choose_user_preselects_active_account_despite_checksum_line(tmp_path):
+    for user in ("1000000000", "1234567890"):
+        (tmp_path / "user" / user).mkdir(parents=True)
+    (tmp_path / "BambuStudio.conf").write_bytes((CONF + CHECKSUM).encode("utf-8"))
+    assert choose_user(tmp_path, None, lambda q: "") == "1234567890"
+
+
 def test_choose_installation(tmp_path):
     a, b = Installation("linux", tmp_path / "a"), Installation("flatpak", tmp_path / "b")
     assert choose_installation([a], None, None) == a
