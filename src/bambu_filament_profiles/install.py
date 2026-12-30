@@ -137,10 +137,21 @@ def find_installations(platform: str | None = None, env: dict | None = None, hom
     return found
 
 
+def _parse_conf(text: str):
+    """Parse ``BambuStudio.conf``; on Windows a ``# MD5 checksum`` line follows the JSON.
+
+    JSON strings cannot contain a raw line break, so a line starting with ``#`` is never part of the JSON.
+    """
+    lines = text.split("\n")
+    while lines and (not lines[-1].strip() or lines[-1].lstrip().startswith("#")):
+        lines.pop()
+    return json.loads("\n".join(lines))
+
+
 def active_user(data_dir: Path) -> str | None:
     conf = Path(data_dir) / "BambuStudio.conf"
     try:
-        data = json.loads(conf.read_text(encoding="utf-8"))
+        data = _parse_conf(conf.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     value = (data.get("app") or {}).get("preset_folder") if isinstance(data, dict) else None
