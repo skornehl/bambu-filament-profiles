@@ -67,6 +67,7 @@ def check_app(env: dict) -> None:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(errors="replace", line_buffering=True)
     version = package_version()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         env = {
@@ -86,4 +87,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
