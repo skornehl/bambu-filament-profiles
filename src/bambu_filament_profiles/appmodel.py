@@ -16,7 +16,6 @@ from pathlib import Path
 
 from .catalog import list_profiles, read_build_info
 from .install import (
-    DEFAULT_USER,
     InstallError,
     Installation,
     apply_brand_merge,
@@ -167,7 +166,7 @@ class AppSession:
         else:
             self.installations = list(installations) if installations is not None else find_installations()
         self.installation: Installation | None = None
-        self.user = DEFAULT_USER
+        self._picked_user: str | None = None  # chosen by hand in the app
         self.system: BambuProfiles | None = None
         if self.installations:
             self.select(0)
@@ -188,7 +187,7 @@ class AppSession:
             if not 0 <= installation < len(self.installations):
                 raise InstallError("unknown installation")
             self.installation = self.installations[installation]
-            self.user = studio_user(self.installation.data_dir)
+            self._picked_user = None
             try:
                 self.system = BambuProfiles.from_installation(self.installation.data_dir)
             except FileNotFoundError:
@@ -196,12 +195,18 @@ class AppSession:
         if user is not None:
             if user not in user_choices(self._require().data_dir):
                 raise InstallError(f"user folder \"{user}\" does not exist")
-            self.user = user
+            self._picked_user = user
 
     def _require(self) -> Installation:
         if self.installation is None:
             raise InstallError("no Bambu Studio installation found")
         return self.installation
+
+    @property
+    def user(self) -> str:
+        """User folder: the one chosen by hand, otherwise the one Bambu Studio uses now (a login while the app is open counts)."""
+        data_dir = self._require().data_dir
+        return self._picked_user if self._picked_user in user_choices(data_dir) else studio_user(data_dir)
 
     @property
     def filament_dir(self) -> Path:

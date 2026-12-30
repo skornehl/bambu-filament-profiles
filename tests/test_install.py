@@ -172,8 +172,8 @@ def conf_with(value) -> str:
         "broken conf",
     ],
 )
-def test_user_folder_is_the_one_bambu_studio_uses(tmp_path, conf, folders, expected):
-    """Command line (Enter at the question) and app preselect the same folder."""
+def test_command_line_and_app_preselect_the_same_folder(tmp_path, conf, folders, expected):
+    """The folder Bambu Studio uses; "default" when BambuStudio.conf cannot be read."""
     data = tmp_path / "BambuStudio"
     (data / "user").mkdir(parents=True)
     for folder in folders:

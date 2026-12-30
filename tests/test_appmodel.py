@@ -65,6 +65,25 @@ def test_session_starts_with_active_account_not_first_folder(profiles_dir, tmp_p
     assert session.user == "1234567890"
 
 
+def test_session_follows_login_and_logout_until_a_folder_is_picked(session, fake_install):
+    def login(account):
+        (fake_install / "BambuStudio.conf").write_text(json.dumps({"app": {"preset_folder": account}}), encoding="utf-8")
+
+    login("")
+    assert session.state()["user"] == "default" and session.filament_dir == fake_install / "user" / "default" / "filament"
+    login("1234567890")  # no folder yet
+    assert session.state()["user"] == "1234567890" and session.filament_dir == fake_install / "user" / "1234567890" / "filament"
+    session.select(user="1234567890")
+    login("")  # the picked folder never existed and is no longer offered
+    state = session.state()
+    assert state["user"] == "default" and state["user"] in state["users"]
+    session.select(user="123")
+    login("1234567890")
+    assert session.state()["user"] == "123"
+    session.select(installation=0)
+    assert session.user == "1234567890"
+
+
 def test_session_without_installation(profiles_dir, tmp_path):
     session = AppSession(profiles_dir, tmp_path / "bk", installations=[])
     state = session.state()

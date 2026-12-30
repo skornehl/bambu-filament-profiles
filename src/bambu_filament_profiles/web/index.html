@@ -206,8 +206,13 @@ async function updateCatalog() {
   } catch (err) { fail(err); }
 }
 async function loadState() { S.info = await api("/api/state"); renderState(); }
+async function reload() { await loadState(); await loadProfiles(); if (!$("paneMine").classList.contains("hidden")) await loadMine(); }
 async function refreshRunning() {
-  try { const i = await api("/api/state"); if (i.running !== S.info.running) { S.info = i; renderState(); } } catch (e) { /* app stopped */ }
+  try {
+    const i = await api("/api/state"), old = S.info;
+    if (i.user !== old.user) { $("dlg").close(); S.mSel.clear(); await reload(); }  // login or logout in Bambu Studio
+    else if (i.running !== old.running || i.active_user !== old.active_user) { S.info = i; renderState(); }
+  } catch (e) { /* app stopped */ }
 }
 
 // ------------------------------------------------------------------ find
@@ -415,7 +420,7 @@ $("listBtn").onclick = downloadList;
 $("delBtn").onclick = startDelete;
 $("brandBtn").onclick = startBrandMerge;
 $("updBtn").onclick = updateCatalog;
-$("reloadBtn").onclick = async () => { await loadState(); await loadProfiles(); if (!$("paneMine").classList.contains("hidden")) await loadMine(); };
+$("reloadBtn").onclick = reload;
 $("instSel").onchange = async (e) => { try { S.info = await api("/api/select", { installation: Number(e.target.value) }); S.mSel.clear(); renderState(); await loadProfiles(); } catch (err) { fail(err); } };
 $("userSel").onchange = async (e) => { try { S.info = await api("/api/select", { user: e.target.value }); S.mSel.clear(); renderState(); await loadProfiles(); } catch (err) { fail(err); } };
 $("quitBtn").onclick = async () => {
