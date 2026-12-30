@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .catalog import list_profiles, read_build_info
 from .install import (
+    DEFAULT_USER,
     InstallError,
     Installation,
     apply_brand_merge,
@@ -166,7 +167,8 @@ class AppSession:
         else:
             self.installations = list(installations) if installations is not None else find_installations()
         self.installation: Installation | None = None
-        self._picked_user: str | None = None  # chosen by hand in the app
+        self.user = DEFAULT_USER
+        self._picked = False  # user folder chosen by hand
         self.system: BambuProfiles | None = None
         if self.installations:
             self.select(0)
@@ -187,7 +189,8 @@ class AppSession:
             if not 0 <= installation < len(self.installations):
                 raise InstallError("unknown installation")
             self.installation = self.installations[installation]
-            self._picked_user = None
+            self._picked = False
+            self._follow_studio()
             try:
                 self.system = BambuProfiles.from_installation(self.installation.data_dir)
             except FileNotFoundError:
@@ -195,18 +198,22 @@ class AppSession:
         if user is not None:
             if user not in user_choices(self._require().data_dir):
                 raise InstallError(f"user folder \"{user}\" does not exist")
-            self._picked_user = user
+            self.user, self._picked = user, True
 
     def _require(self) -> Installation:
         if self.installation is None:
             raise InstallError("no Bambu Studio installation found")
         return self.installation
 
-    @property
-    def user(self) -> str:
-        """User folder: the one chosen by hand, otherwise the one Bambu Studio uses now (a login while the app is open counts)."""
+    def _follow_studio(self) -> None:
+        """Use the folder Bambu Studio uses now, unless another one was chosen by hand and still exists.
+
+        Runs only on selection and in ``state()``: the page always knows the folder it acts on,
+        and the folder never changes within one action.
+        """
         data_dir = self._require().data_dir
-        return self._picked_user if self._picked_user in user_choices(data_dir) else studio_user(data_dir)
+        if not self._picked or self.user not in user_choices(data_dir):
+            self.user, self._picked = studio_user(data_dir), False
 
     @property
     def filament_dir(self) -> Path:
@@ -225,6 +232,8 @@ class AppSession:
 
     def state(self) -> dict:
         inst = self.installation
+        if inst:
+            self._follow_studio()
         return {
             "installations": [str(i) for i in self.installations],
             "installation": self.installations.index(inst) if inst else None,

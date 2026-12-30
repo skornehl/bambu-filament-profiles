@@ -70,6 +70,7 @@ def test_session_follows_login_and_logout_until_a_folder_is_picked(session, fake
         (fake_install / "BambuStudio.conf").write_text(json.dumps({"app": {"preset_folder": account}}), encoding="utf-8")
 
     login("")
+    assert session.user == "123"  # an action still works on the folder the page shows
     assert session.state()["user"] == "default" and session.filament_dir == fake_install / "user" / "default" / "filament"
     login("1234567890")  # no folder yet
     assert session.state()["user"] == "1234567890" and session.filament_dir == fake_install / "user" / "1234567890" / "filament"
