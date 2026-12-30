@@ -104,10 +104,11 @@ Safety net:
   Bambu Studio updates the cloud copy instead of restoring the old one or creating a duplicate.
 - **Bambu Studio must be closed**: if it is running, the tool aborts (unless `--force`), because Bambu Studio
   only sees new files after a restart and may overwrite them when it exits.
-- **Several installations or users**: the tool asks; preselected is the user that is active in Bambu Studio.
-  Without a terminal, pass `--data-dir` or `--user`.
+- **Several installations or users**: the tool asks; preselected is the user folder that Bambu Studio
+  itself uses: the one of the logged-in account, or `default` when nobody is logged in. If it does not exist yet, it
+  is created. Without a terminal, pass `--data-dir` or `--user`.
 
-The profiles go to `<data folder>/user/<account ID>/filament/base/`:
+The profiles go to `<data folder>/user/<account ID or "default">/filament/base/`:
 
 | System | Data folder |
 |---|---|

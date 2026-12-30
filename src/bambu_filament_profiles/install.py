@@ -2,8 +2,7 @@
 
 Bambu Studio reads user profiles from ``<data folder>/user/<user>/filament``.
 Standalone profiles (own brand) live in the ``base`` subfolder. ``<user>`` is
-the Bambu account ID, or ``default`` when not logged in; the active one is
-stored in ``BambuStudio.conf`` under ``app.preset_folder``.
+the Bambu account ID, or ``default`` when not logged in, see ``studio_user``.
 
 Important for deleting: if a profile is synced with the cloud (its ``.info``
 file has a ``setting_id``), Bambu Studio downloads it again on the next start
@@ -25,10 +24,11 @@ from pathlib import Path
 
 from . import MARKER
 from .generate import ExpandError, expand, filament_id_for
-from .matching import UNSAFE_FILENAME_CHARS, alias_of, norm_brand
+from .matching import UNSAFE_FILENAME_CHARS, alias_of, norm_brand, safe_filename
 from .sources.bambu import BambuProfiles
 
 APP_DIR = "BambuStudio"
+DEFAULT_USER = "default"  # DEFAULT_USER_FOLDER_NAME in Bambu Studio
 FLATPAK_ID = "com.bambulab.BambuStudio"
 PROCESS_NAMES = frozenset(
     {"bambu-studio", "bambustudio", "bambu_studio", "bambustu_main", "bambu-studio.exe", "bambustudio.exe"}
@@ -148,14 +148,42 @@ def _parse_conf(text: str):
     return json.loads("\n".join(lines))
 
 
+def _is_folder_name(value) -> bool:
+    """``value`` is a plain name for a folder directly below ``user``.
+
+    It comes from a configuration file, so it is not trusted: no separators, drive letters,
+    ``..`` or Windows device names, on every system.
+    """
+    return isinstance(value, str) and value.isprintable() and safe_filename(value) == value
+
+
 def active_user(data_dir: Path) -> str | None:
+    """Account logged in to Bambu Studio (``app.preset_folder``); ``None`` if there is none or the value is unusable."""
     conf = Path(data_dir) / "BambuStudio.conf"
     try:
         data = _parse_conf(conf.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    value = (data.get("app") or {}).get("preset_folder") if isinstance(data, dict) else None
-    return value or None
+    app = data.get("app") if isinstance(data, dict) else None
+    value = app.get("preset_folder") if isinstance(app, dict) else None
+    return value if _is_folder_name(value) else None
+
+
+def studio_user(data_dir: Path) -> str:
+    """Folder below ``user`` that Bambu Studio itself uses.
+
+    The same rule as ``PresetBundle::load_presets`` and ``save_user_presets``: ``app.preset_folder``,
+    or ``default`` when it is empty. Other folders do not matter, and Bambu Studio creates the
+    folder when it is missing.
+    https://github.com/bambulab/BambuStudio/blob/f37d54a3179954f85202d52178d4ff7497bb61f5/src/libslic3r/PresetBundle.cpp#L1437-L1453
+    """
+    return active_user(data_dir) or DEFAULT_USER
+
+
+def user_choices(data_dir: Path) -> list[str]:
+    """User folders to choose from: the one Bambu Studio uses (it may not exist yet), then the other existing ones."""
+    used = studio_user(data_dir)
+    return [used] + [i for i in user_ids(data_dir) if i != used]
 
 
 def user_ids(data_dir: Path) -> list[str]:
@@ -179,18 +207,14 @@ def choose_installation(found: list[Installation], data_dir: str | None, ask) ->
 
 
 def choose_user(data_dir: Path, requested: str | None, ask) -> str:
-    ids = user_ids(data_dir)
+    choices = user_choices(data_dir)
     if requested:
-        if requested not in ids:
-            raise InstallError(f"user folder \"{requested}\" does not exist (available: {', '.join(ids) or 'none'})")
+        if requested not in choices:
+            raise InstallError(f"user folder \"{requested}\" does not exist (available: {', '.join(choices)})")
         return requested
-    active = active_user(data_dir)
-    if not ids:
-        return active or "default"
-    if len(ids) == 1:
-        return ids[0]
-    ordered = ([active] if active in ids else []) + [i for i in ids if i != active]
-    return _pick(ordered, "Several user folders found" + (f" (active: {active})" if active else ""), ask, str)
+    if len(choices) == 1:
+        return choices[0]
+    return _pick(choices, f"Several user folders found (active: {choices[0]})", ask, str)
 
 
 def _pick(options, title: str, ask, label):

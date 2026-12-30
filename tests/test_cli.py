@@ -3,6 +3,7 @@ import json
 import pytest
 
 from bambu_filament_profiles import catalog, cli
+from bambu_filament_profiles.appmodel import AppSession
 from bambu_filament_profiles.catalog import build, load_records, write_output
 from bambu_filament_profiles.fetch import FetchError
 from bambu_filament_profiles.install import default_data_dir
@@ -61,6 +62,23 @@ def test_install_dry_run_then_real(profiles, fake_install, tmp_path, not_running
     assert list((tmp_path / "bk").glob("*.zip"))
     code, text = run(args + ["--user", "123", "--yes"])
     assert "unchanged" in text and "Nothing to do" in text
+
+
+@pytest.mark.parametrize(("preset_folder", "expected"), [("", "default"), ("1234567890", "1234567890")], ids=["logged out", "account folder missing"])
+def test_install_writes_where_bambu_studio_reads(profiles, fake_install, tmp_path, not_running, preset_folder, expected):
+    """The app and the command line write into the folder Bambu Studio uses, not into the other one that exists."""
+    (fake_install / "BambuStudio.conf").write_text(json.dumps({"app": {"preset_folder": preset_folder}}), encoding="utf-8")
+    name = "Geeetech PLA @Bambu Lab P1S 0.4 nozzle"
+    written = fake_install / "user" / expected / "filament" / "base" / f"{name}.json"
+    args = ["install", "--profiles", str(profiles), "--vendor", "Geeetech", "--material", "PLA", "--data-dir", str(fake_install), "--backup-dir", str(tmp_path / "bk")]
+    code, text = run(args, answers=["", "y"])
+    assert code == 0 and f"User folder: {expected}" in text
+    assert written.exists()
+    written.unlink()
+    session = AppSession(profiles, tmp_path / "bk", data_dir=str(fake_install), running=lambda: False)
+    session.install([next(i.id for i in session.catalog if i.name == name)])
+    assert written.exists()
+    assert not list((fake_install / "user" / "123").rglob("*.json"))
 
 
 def test_install_conflicts(profiles, fake_install, tmp_path, not_running):
