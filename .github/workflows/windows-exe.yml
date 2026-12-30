@@ -68,8 +68,17 @@ jobs:
             The source code of the exe is this tag; its licenses are in `LICENSES.txt`.
         run: |
           sha256sum --check --strict SHA256SUMS
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes --notes "$NOTES"
+          files=(BambuFilamentProfiles.exe LICENSES.txt SHA256SUMS)
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>../error.txt); then
+            # Files in a draft may be replaced (a rerun), those of a published release never.
+            if [ "$draft" != true ]; then
+              echo "::error::$TAG is already published, its files stay as they are"
+              exit 1
+            fi
+            gh release upload "$TAG" "${files[@]}" --clobber
+          elif grep -q "release not found" ../error.txt; then
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "$TAG" --generate-notes --notes "$NOTES"
+          else
+            cat ../error.txt
+            exit 1
           fi
-          # A file that is already there is never replaced: the upload fails instead.
-          gh release upload "$TAG" BambuFilamentProfiles.exe LICENSES.txt SHA256SUMS

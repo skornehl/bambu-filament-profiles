@@ -2,8 +2,8 @@
 
     python packaging/windows/smoke_test.py
 
-Runs in throwaway data folders with only the Windows system folder on PATH: no Python, no Git, no internet
-and no Bambu Studio. The profiles are built from the test data of the repo.
+Runs in throwaway data folders with only the Windows system folder on PATH: no Python, no Bambu Studio,
+and no Git, so nothing is downloaded. The profiles are built from the test data of the repo.
 """
 
 import json
@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 from build import DIST, NAME, ROOT, package_version
@@ -22,11 +23,27 @@ EXE = DIST / f"{NAME}.exe"
 TIMEOUT = 120
 
 
+@contextmanager
+def start(env: dict, *args: str):
+    proc = subprocess.Popen([EXE, *args], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # The exe runs as two processes (unpacker and program), so end the whole tree.
+    kill = ["taskkill", "/T", "/F", "/PID", str(proc.pid)]
+    watchdog = threading.Timer(TIMEOUT, subprocess.run, [kill])
+    watchdog.start()
+    try:
+        yield proc
+    finally:
+        watchdog.cancel()
+        if proc.poll() is None:
+            subprocess.run(kill)
+
+
 def run(env: dict, *args: str) -> str:
-    proc = subprocess.run([EXE, *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=TIMEOUT)
-    output = proc.stdout.decode(errors="replace")
-    if proc.returncode:
-        raise SystemExit(f"{args} failed with {proc.returncode}:\n{output}{proc.stderr.decode(errors='replace')}")
+    with start(env, *args) as proc:
+        output = proc.stdout.read().decode(errors="replace")
+        code = proc.wait(TIMEOUT)
+    if code:
+        raise SystemExit(f"{args} failed with {code}:\n{output}")
     return output
 
 
@@ -38,11 +55,7 @@ def check(ok: bool, what: str) -> None:
 
 def check_app(env: dict) -> None:
     """Double click: no arguments, the app starts and is stopped with its Quit button."""
-    proc = subprocess.Popen([EXE], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    # The exe runs as two processes (unpacker and program), so end the whole tree.
-    watchdog = threading.Timer(TIMEOUT, subprocess.run, [["taskkill", "/T", "/F", "/PID", str(proc.pid)]])
-    watchdog.start()
-    try:
+    with start(env) as proc:
         output, url = "", None
         while not url and (line := proc.stdout.readline().decode(errors="replace")):
             output += line
@@ -62,10 +75,6 @@ def check_app(env: dict) -> None:
         urllib.request.urlopen(urllib.request.Request(f"{url[1]}api/shutdown", b"{}", headers), timeout=30).close()
         proc.stdout.read()
         check(proc.wait(TIMEOUT) == 0, "app stops cleanly")
-    finally:
-        watchdog.cancel()
-        if proc.poll() is None:
-            watchdog.function(*watchdog.args)
 
 
 def main() -> None:
@@ -81,7 +90,7 @@ def main() -> None:
         }
         check(version in run(env, "--version"), f"version is {version}")
         texts = run(env, "--licenses")
-        for text in ("GNU AFFERO GENERAL PUBLIC LICENSE", "PYTHON SOFTWARE FOUNDATION LICENSE", "expat", "Bootloader Exception"):
+        for text in ("GNU AFFERO GENERAL PUBLIC LICENSE", "PYTHON SOFTWARE FOUNDATION LICENSE", "expat", "HACL* Contributors", "Bootloader Exception"):
             check(text in texts, f"license texts contain {text!r}")
         run(env, "build", "--cache", str(ROOT / "tests" / "fixtures"))
         check("Geeetech / PLA / PLA" in run(env, "list"), "builds and lists profiles")

@@ -16,8 +16,9 @@ No Python needed, only Git (`winget install Git.Git`).
 
 1. Download `BambuFilamentProfiles.exe` from the
    [latest release](https://github.com/skornehl/bambu-filament-profiles/releases/latest) (v0.4.0 or newer).
-2. Double-click it. A console window opens and the companion app appears in your browser; closing the window
-   stops the app.
+2. Double-click it. A console window opens, and the companion app appears in your browser. The first start takes
+   a moment, because the tool first fetches the sources (a bit over 100 MB) and builds the profiles. Closing the
+   console window stops the app.
 
 The exe is not signed, so Windows SmartScreen may say "Windows protected your PC": choose *More info → Run
 anyway*. To check the download first, compare its SHA-256 with the file `SHA256SUMS` of the same release:

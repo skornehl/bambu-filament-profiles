@@ -12,6 +12,7 @@ import platform
 import re
 import subprocess
 import sys
+import textwrap
 import tomllib
 import urllib.request
 from importlib import metadata
@@ -61,16 +62,25 @@ def version_info(version: str, commit: str) -> str:
     return VERSION_INFO.format(numbers=tuple(numbers), version=version, name=NAME, commit=commit)
 
 
+def python_source(version: str, path: str) -> str:
+    """A file from the source code of the Python version that goes into the exe."""
+    url = f"https://raw.githubusercontent.com/python/cpython/v{version}/{path}"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        return response.read().decode("utf-8")
+
+
 def licenses(version: str, commit: str) -> str:
     """The notice with the source link, followed by the license texts of everything inside the exe."""
     python = platform.python_version()
     pyinstaller = metadata.distribution("pyinstaller")
     copying = next(f for f in pyinstaller.files if f.name == "COPYING.txt")
-    # Python for Windows does not ship this part of its documentation as a text file.
-    url = f"https://raw.githubusercontent.com/python/cpython/v{python}/Doc/license.rst"
-    with urllib.request.urlopen(url, timeout=60) as response:
-        python_docs = response.read().decode("utf-8")
-    heading = "Licenses and Acknowledgements for Incorporated Software"
+    # Two parts that the LICENSE.txt of Python for Windows leaves out.
+    python_docs = python_source(python, "Doc/license.rst")
+    python_docs = python_docs[python_docs.index("Licenses and Acknowledgements for Incorporated Software") :]
+    hacl = python_source(python, "Modules/_hacl/Hacl_Hash_MD5.c")
+    hacl = hacl[: hacl.index("*/")].removeprefix("/*")
+    if "Permission is hereby granted" not in hacl:
+        raise SystemExit("The HACL* license is no longer at the top of Hacl_Hash_MD5.c")
     notice = (HERE / "NOTICE.txt").read_text(encoding="utf-8").format(
         version=version, source=f"{REPO_URL}/tree/{commit}", python=python, pyinstaller=pyinstaller.version
     )
@@ -78,7 +88,8 @@ def licenses(version: str, commit: str) -> str:
         notice,
         (ROOT / "LICENSE").read_text(encoding="utf-8"),
         (Path(sys.base_prefix) / "LICENSE.txt").read_text(encoding="utf-8"),
-        python_docs[python_docs.index(heading) :],
+        python_docs,
+        f"HACL* (hash functions in Python)\n\n{textwrap.dedent(hacl).strip()}",
         copying.locate().read_text(encoding="utf-8"),
     ]
     return f"\n\n{'=' * 78}\n\n".join(part.strip() for part in parts) + "\n"
